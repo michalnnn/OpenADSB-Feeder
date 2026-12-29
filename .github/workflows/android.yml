@@ -18,22 +18,15 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Require committed Gradle Wrapper
-        shell: bash
-        run: |
-          if [[ ! -f ./gradlew || ! -f ./gradlew.bat || ! -f ./gradle/wrapper/gradle-wrapper.jar ]]; then
-            echo "::error::A generated Gradle Wrapper is required. Generate it with Gradle 8.9 and commit gradlew, gradlew.bat, and gradle/wrapper/*."
-            exit 1
-          fi
-          chmod +x ./gradlew
-
-      - name: Set up Gradle
+      - name: Set up Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
 
       - name: Verify preinstalled Android SDK components
         shell: bash
@@ -44,7 +37,7 @@ jobs:
           test -d "$ANDROID_HOME/build-tools" || { echo "::error::Android Build Tools are missing on this runner."; exit 1; }
 
       - name: Build Android and JNI targets
-        run: ./gradlew --no-daemon assembleDebug :app:externalNativeBuildDebug
+        run: gradle --no-daemon assembleDebug :app:externalNativeBuildDebug
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4

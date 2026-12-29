@@ -43,14 +43,12 @@ Existing Android source stays under `app/`; planned folders do not imply working
 
 ## Build status
 
-The current Windows development environment is not yet validated. The Stage 0.3 report records missing build tools and the license approval gate. The Android Gradle Wrapper has not yet been generated, so the GitHub Actions workflow is prepared for future use and cannot pass until a real Wrapper and Android toolchain are available.
+The current Windows development environment is not yet validated. The Stage 0.3 report records missing build tools and the license approval gate. The repository has no Gradle Wrapper. GitHub Actions provisions Gradle 8.9 directly with the official Gradle setup action and builds with that pinned version; local builds need Gradle 8.9 installed until a Wrapper is added.
 
-Once the environment is ready, the intended Android checks are:
+Once the environment is ready, run the Android checks with Gradle 8.9:
 
 ```powershell
-.\gradlew.bat assembleDebug
-.\gradlew.bat :app:externalNativeBuildDebug
-.\gradlew.bat connectedDebugAndroidTest
+gradle --no-daemon assembleDebug :app:externalNativeBuildDebug
 ```
 
 Instrumented tests require a connected device or emulator. Desktop and core build instructions will be added when those targets exist.
