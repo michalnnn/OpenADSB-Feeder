@@ -18,33 +18,63 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Require committed Gradle Wrapper
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Install Android SDK components
         shell: bash
         run: |
-          if [[ ! -f ./gradlew || ! -f ./gradlew.bat || ! -f ./gradle/wrapper/gradle-wrapper.jar ]]; then
-            echo "::error::A generated Gradle Wrapper is required. Generate it with Gradle 8.9 and commit gradlew, gradlew.bat, and gradle/wrapper/*."
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          if [[ -z "$SDK_ROOT" || ! -d "$SDK_ROOT" ]]; then
+            echo "::error::Android SDK root is not configured on this runner."
             exit 1
           fi
-          chmod +x ./gradlew
+          export ANDROID_HOME="$SDK_ROOT"
+          export ANDROID_SDK_ROOT="$SDK_ROOT"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
 
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [[ ! -x "$SDKMANAGER" ]]; then
+            SDKMANAGER="$(command -v sdkmanager || true)"
+          fi
+          if [[ -z "$SDKMANAGER" || ! -x "$SDKMANAGER" ]]; then
+            echo "::error::Android SDK command-line tools (sdkmanager) are unavailable."
+            exit 1
+          fi
+          if ! "$SDKMANAGER" --version; then
+            echo "::error::Android SDK command-line tools were found but sdkmanager could not run."
+            exit 1
+          fi
 
-      - name: Verify preinstalled Android SDK components
-        shell: bash
-        run: |
-          test -f "$ANDROID_HOME/platforms/android-35/android.jar" || { echo "::error::Android SDK Platform 35 is missing on this runner."; exit 1; }
-          test -x "$ANDROID_HOME/cmake/3.22.1/bin/cmake" || { echo "::error::Android SDK CMake 3.22.1 is missing on this runner."; exit 1; }
-          compgen -G "$ANDROID_HOME/ndk/*/source.properties" > /dev/null || { echo "::error::Android NDK is missing on this runner."; exit 1; }
-          test -d "$ANDROID_HOME/build-tools" || { echo "::error::Android Build Tools are missing on this runner."; exit 1; }
+          # Install exact AGP 8.7 defaults plus the project's explicitly required CMake.
+          # Do not accept SDK licenses automatically; installation must fail if runner terms are not already accepted.
+          if ! "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install \
+            "platforms;android-35" \
+            "build-tools;34.0.0" \
+            "ndk;27.0.12077973" \
+            "cmake;3.22.1"; then
+            echo "::error::Android SDK component installation failed. Review sdkmanager output above; if it reports an unaccepted license, a maintainer must review and accept that license outside CI before rerunning. This workflow does not accept licenses."
+            exit 1
+          fi
+
+          test -f "$SDK_ROOT/platforms/android-35/android.jar"
+          test -x "$SDK_ROOT/build-tools/34.0.0/aapt"
+          test -f "$SDK_ROOT/ndk/27.0.12077973/source.properties"
+          test -x "$SDK_ROOT/cmake/3.22.1/bin/cmake"
+          "$SDK_ROOT/cmake/3.22.1/bin/cmake" --version
 
       - name: Build Android and JNI targets
-        run: ./gradlew --no-daemon assembleDebug :app:externalNativeBuildDebug
+        run: gradle --no-daemon assembleDebug :app:externalNativeBuildDebug
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
