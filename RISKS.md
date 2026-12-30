@@ -12,8 +12,8 @@
 - **Web remote access:** LAN exposure can reveal aircraft/location and admin controls. Start localhost-only; explicit remote access needs auth, CSRF/origin checks, TLS and bounded API controls. Never auto-open firewall/router ports.
 - **Map assets:** frontend license does not grant map tile use rights. Tile provider attribution, rate limits, privacy and offline availability must be reviewed separately.
 - **Protocol compatibility:** FR24 docs describe beast-tcp and avr-tcp; standalone decoders are instructed to use avr-tcp. Implement only documented formats and verify with official receiver software.
-- **Data correctness:** decoding, CPR and aircraft state do not exist. Bad CRC handling, CPR pairing, stale position aging and malformed input need tests before operational claims.
+- **Data correctness:** only a partial DF17 path is implemented. Its source tests for CRC, CPR pairing, stale state and synthetic IQ have not run; the current demodulator assumes exactly timed 2 MS/s samples and does not recover carrier or clock errors.
 
 ## Current limitations
 
-Current implementation remains Android DEMO + JNI test marker only. No desktop, web, SDR, decoder, network server, CMake multi-platform target, or installation has been completed.
+Current implementation remains an Android DEMO and an unverified Qt desktop shell. The C++ DF17/CPR/tracker/IQ path exists only in source and has not been compiled in this environment. No concrete SDR backend, USB capture, web server, network outputs, or complete ADS-B decoder has been completed.

@@ -83,3 +83,15 @@ keystore.properties
 *.log
 *.tmp
 *.bak
+
+# OpenADSB local build and hardware captures
+build-windows/
+build-windows-etapa-1-9/
+captures/
+
+
+even.received_at.ms
+
+
+even.received_at_ms
+

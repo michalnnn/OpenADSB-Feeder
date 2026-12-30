@@ -1,6 +1,14 @@
 # Dependency and license inventory (Stage 0.4)
 
-This is a candidate audit only. No new dependency or binary is vendored; project `LICENSE` remains MIT. Check the exact release, license files, submodules, build-time tools and transitive dependencies before adoption.
+This is a candidate audit only. No third-party SDR dependency has been selected; the project `LICENSE` remains MIT. The included test-data fixture is listed separately below. Check the exact release, license files, submodules, build-time tools and transitive dependencies before adopting a runtime dependency.
+
+## Included test data
+
+| File | Source and license | Notice and scope |
+|---|---|---|
+| `tests/core/fixtures/dump1090-modes1.bin` | `antirez/dump1090` test recording, BSD-3-Clause | The complete license text and attribution/hash notice are preserved beside the fixture. The fixture is test input only and does not add a runtime dependency. |
+
+## Candidate libraries
 
 | Candidate | Source and declared license | Platform/V4/USB evidence | Decision |
 |---|---|---|---|

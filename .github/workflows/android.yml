@@ -10,6 +10,59 @@ permissions:
   contents: read
 
 jobs:
+  license-notices:
+    name: Verify project and fixture license notices
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Verify notices and fixture hash
+        shell: bash
+        run: bash scripts/check-licenses.sh
+
+      - name: Check changed-file whitespace
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -euo pipefail
+          if [[ "$BASE_SHA" == "0000000000000000000000000000000000000000" ]]; then
+            git diff --check "${GITHUB_SHA}^" "$GITHUB_SHA"
+          else
+            git diff --check "$BASE_SHA" "$GITHUB_SHA"
+          fi
+
+  core-tests:
+    name: Portable C++ core (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Configure C++ core
+        run: cmake -S . -B build/core -DBUILD_TESTING=ON
+
+      - name: Build C++ core and tests
+        run: cmake --build build/core --config Release --parallel
+
+      - name: Run C++ core tests
+        run: ctest --test-dir build/core --build-config Release --output-on-failure --verbose --output-junit build/core/ctest-report.xml
+
+      - name: Upload CTest report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: core-ctest-${{ matrix.os }}
+          path: build/core/ctest-report.xml
+          if-no-files-found: warn
+
   android-build:
     name: Android debug and native build
     runs-on: ubuntu-latest
@@ -75,6 +128,12 @@ jobs:
 
       - name: Build Android and JNI targets
         run: gradle --no-daemon assembleDebug :app:externalNativeBuildDebug
+
+      - name: Run Android unit tests and lint
+        run: gradle --no-daemon :app:testDebugUnitTest :app:lintDebug
+
+      - name: Compile Android instrumentation tests
+        run: gradle --no-daemon :app:assembleDebugAndroidTest
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4

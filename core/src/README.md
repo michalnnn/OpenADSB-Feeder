@@ -1,3 +1,3 @@
-# Core implementation (planned)
+# Core implementation
 
-Future C++17 demodulation, Mode S decoding, CRC, CPR and aircraft-state implementation. No decoder exists yet.
+`station_location.cpp` implements station-coordinate validation, distance and bearing. `modes.cpp` validates DF17 CRC and extracts ICAO/type code, identification callsign, Q-bit altitude, raw airborne and surface CPR, surface movement/track and TC19 velocity fields. `cpr.cpp` resolves airborne CPR globally and surface CPR against a nearby reference, `aircraft_tracker.cpp` maintains bounded aircraft state, and `iq_demodulator.cpp` converts 2 MS/s IQ blocks to CRC-valid DF17 messages. No source has been compiled in this environment; the implementation has no SDR hardware backend.

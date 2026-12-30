@@ -12,6 +12,7 @@ Include the affected commit/version, platform, impact, and a minimal reproductio
 
 ## Security expectations
 
+- No HTTP server, login flow, user store, remote control endpoint or SDR backend is implemented. The current Android app is a DEMO; do not treat it as a receiver or network service.
 - Web and network services must bind to localhost by default; remote access requires explicit opt-in and authenticated administration.
 - Never commit tokens, passwords, signing keys, keystores, local config files, personal receiver coordinates, or raw captures containing sensitive data.
 - Validate network input, bound memory/queues, and keep USB/native lifetime handling explicit.

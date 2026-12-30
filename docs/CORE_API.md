@@ -1,63 +1,34 @@
-# OpenADSB Core public API proposal
+# OpenADSB Core API
 
-This defines a future source-level API, not code. It must remain independent of Android, Windows, macOS, Linux, Qt, JNI, USB and sockets.
+## Implemented API
 
-## API responsibilities
+`openadsb/station_location.hpp` provides:
 
-- Accept IQ sample blocks from an `ISampleSource` / caller-owned view with sample rate, center frequency, monotonic timestamp and overrun indication.
-- Process blocks into typed Mode S frames and decoded domain events.
-- Validate supported frame CRC and decode DF17/DF18, ICAO address, callsign and supported message fields.
-- Maintain aircraft state and provide immutable snapshots/updates, including CPR state/results after the CPR feature is implemented.
-- Report counters, signal/sample quality inputs, errors and lifecycle state.
+- `StationLocation`, with name/description, latitude, longitude, optional altitude, source, optional horizontal accuracy and explicit user-verification state.
+- `validate`, which rejects non-finite/out-of-range latitude or longitude, non-finite altitude/accuracy and negative accuracy.
+- `distanceMeters`, using the haversine formula and the mean Earth radius; altitude is not included.
+- `initialBearingDegrees`, giving the initial great-circle bearing clockwise from north. It returns no value for invalid or coincident coordinates.
 
-The core does not discover USB devices, request permission, open sockets, persist app configuration, render maps or own platform handles.
+The API does not decide which location source is trusted and does not persist or silently replace locations. A caller must explicitly maintain `user_verified` and preserve source/accuracy metadata.
 
-## Proposed header model
+`sdr/include/openadsb/sdr/ISdrDevice.hpp` provides platform-neutral `ISdrBackend` and `ISdrDevice` contracts, device/config/sample values, lifecycle status and explicit error results. It is an interface only; there are no concrete backends.
 
-Illustrative names only; no implementation is added:
+`openadsb/modes.hpp` provides `modeSCrcSyndrome` for a 112-bit frame and `decodeDf17`. The latter accepts only a DF17 frame with zero CRC syndrome and extracts the 24-bit ICAO address and type code. It extracts callsign characters for identification type codes 1–4 when all eight six-bit characters are recognized. For airborne position type codes 9–18 it extracts Q-bit barometric altitude when available and raw odd/even CPR latitude/longitude fields. Surface position type codes 5–8 expose surface movement, ground track and raw CPR fields. For type code 19 it decodes velocity subtypes 1–4, including ground-speed components/track or airspeed/magnetic heading, vertical rate/source, and GNSS-minus-baro altitude difference when those subfields are available. Reserved subtypes remain unsupported.
 
-```cpp
-namespace openadsb {
-struct CoreConfig;
-struct IqBlockView;       // non-owning, duration of call only
-struct ModeSFrame;
-struct AircraftSnapshot;
-struct CoreEvent;
-enum class CoreStatus;
-enum class CoreError;
+`openadsb/cpr.hpp` resolves recent even/odd airborne CPR pairs globally and surface CPR pairs against a nearby reference coordinate. Inputs must use the same millisecond clock domain, contain 17-bit coordinates and be no more than ten seconds apart by default. `openadsb/aircraft_tracker.hpp` provides a serialized, single-owner tracker with bounded aircraft count and per-aircraft position history. It rejects invalid and out-of-order input, retains callsign/altitude/position/velocity and surface movement fields, and re-resolves buffered surface pairs when a reference is configured. It returns snapshots sorted by ICAO address and can expire stale aircraft. Callers must provide synchronization when sharing a tracker across threads. The C++ tests include public known position and velocity examples and tracker cases, but have not been built or run in the current environment.
 
-class ICoreObserver {
-public:
-    virtual ~ICoreObserver() = default;
-    virtual void onEvent(const CoreEvent& event) = 0;
-};
+`openadsb/iq_demodulator.hpp` converts interleaved unsigned 8-bit I/Q bytes to normalized complex samples and runs a streaming magnitude-based detector for exactly 2 MS/s. It checks the four-pulse Mode S preamble, slices 112 PPM bits, validates DF17 CRC through `decodeDf17`, carries incomplete tails across adjacent sample-indexed blocks and drops buffered data across sample gaps. It returns each decoded message with its first sample index. This stage assumes sample rate and symbol timing are already correct; it does not include resampling, carrier/timing recovery, gain control or a device backend. Synthetic pulse vectors cover block splitting and CRC rejection, but the C++ tests have not been built or run in the current environment.
 
-class Core {
-public:
-    explicit Core(const CoreConfig& config);
-    Core(Core&&) noexcept;
-    Core& operator=(Core&&) noexcept;
-    ~Core();
-    Core(const Core&) = delete;
-    Core& operator=(const Core&) = delete;
+`openadsb/receiver_pipeline.hpp` joins sample conversion and DF17 demodulation to `AircraftTracker`. It returns each decoded frame together with its tracker update status, exposes a sorted aircraft snapshot, rejects malformed interleaved byte pairs, non-finite complex samples and overflowing sample-index ranges, and resets partial stream state on malformed input. `clear()` also drops tracker state for a new file replay. The caller still owns the hardware source and synchronization.
 
-    CoreStatus process(const IqBlockView& block);
-    std::vector<AircraftSnapshot> aircraftSnapshot() const;
-    CoreStats stats() const;
-    void reset();
-};
-}
-```
+## Boundaries
 
-Production API should avoid callback lifetime ambiguity: either document synchronous observer calls and prohibit reentrant destruction, or return queued events/pull snapshots. Sample views are borrowed only during `process`; core copies only what it must retain. All times use a documented monotonic/UTC distinction; units are explicit SI or named protocol units. Invalid/unknown values use validity flags/optional fields, never fabricated zero coordinates.
+Core public headers do not depend on Android, Qt, USB, JNI, sockets or a database. Geodetic calculations are synchronous and stateless. The SDR interface expects a backend to document its serialization and blocking behavior; no production implementation exists yet.
 
-## Versioning and thread model
+## Not implemented
 
-- Use versioned public headers and semantic API major versions. C++ source compatibility is the commitment; do not promise C++ binary ABI compatibility across MSVC/GCC/Clang or standard library versions.
-- Core object has one serialized `process` writer unless the implementation later documents parallel support. Snapshot/event reads are synchronized and return owned immutable values.
-- Core does not spawn hidden unbounded threads. If a worker is introduced, start/stop/join semantics and callback thread are explicit.
-- A future JNI façade uses opaque handles and primitive/byte-array transfers, catches all C++ exceptions at the boundary, and never exposes C++ object pointers to Kotlin. An optional C ABI can be added if external binary plugins become a real requirement.
+Broader Mode S frame support, DF18, emergency/squawk fields, event queues, database/service API, protocol outputs and map data remain planned. The tracker accepts parsed DF17 values only; no live receiver or complete decoder capability is claimed by this API.
 
-## Test seams
+## Build and tests
 
-Feed recorded/synthetic IQ blocks from tests without USB hardware. Test CRC/DF decoding and CPR with independently sourced/public vectors. Test ordered events, malformed input, overruns, stop/reset and snapshot ownership. No test vectors or decoder dependencies are added in this architecture stage.
+See [BUILDING.md](../BUILDING.md). Station tests are deterministic and require no SDR device or external test framework.

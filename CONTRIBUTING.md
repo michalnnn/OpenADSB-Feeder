@@ -1,6 +1,6 @@
 # Contributing to OpenADSB Feeder
 
-Thanks for helping build an independent, cross-platform ADS-B receiver. The project is early-stage: the Android app is currently a clearly labeled demo, and SDR capture/decoding plus desktop and web targets are not implemented.
+Thanks for helping build an independent, cross-platform ADS-B receiver. The project is early-stage: the Android app is a clearly labeled demo; the portable C++ core contains station calculations, partial DF17 decoding, airborne CPR, a bounded tracker and a basic 2 MS/s software demodulator. No concrete SDR capture backend or desktop/web target is implemented.
 
 ## Before you start
 
@@ -25,6 +25,7 @@ Thanks for helping build an independent, cross-platform ADS-B receiver. The proj
 
 - Use C++17 for the portable core; use Kotlin/Compose for Android application and lifecycle code.
 - Keep Core tests deterministic and independent of USB hardware. Hardware tests must state the exact receiver/host platform.
+- Run `cmake -S . -B build/core -DBUILD_TESTING=ON`, `cmake --build build/core --config Release`, and `ctest --test-dir build/core --build-config Release --output-on-failure` when CMake and a C++17 compiler are available.
 - Use explicit units, validity flags, bounded queues and clear thread/lifetime contracts.
 - Do not add generated build outputs, credentials, personal receiver/location data, or proprietary feeder code.
 - Follow existing naming and formatting in each language; avoid unrelated rewrites.
