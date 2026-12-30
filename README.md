@@ -1,5 +1,7 @@
 # OpenADSB Feeder
 
+<span style="color:red;"><strong>Upozornění: Tento nástroj běží na AI a já sám tomu úplně nerozumím. Používáš ho na vlastní riziko.</strong></span>
+
 **OpenADSB Feeder** is an independent, open-source project for receiving ADS-B aircraft broadcasts with RTL-SDR hardware and exposing aircraft data locally. The initial hardware target is the RTL-SDR Blog V4 (R828D). The project does not use Flightradar24 proprietary code or undocumented protocols.
 
 > **Development status:** early architecture and Android foundation only. Real SDR capture, ADS-B decoding, desktop UI, web UI, network outputs, and platform USB adapters are not implemented. The current Android screen is explicitly a DEMO.
@@ -37,28 +39,3 @@ web/                 Browser UI (planned)
 tests/               Core and protocol tests (planned)
 docs/                Architecture, API, USB and platform decisions
 .github/workflows/   CI configuration
-```
-
-Existing Android source stays under `app/`; planned folders do not imply working features.
-
-## Build status
-
-The current Windows development environment is not yet validated. The Stage 0.3 report records missing build tools and the license approval gate. The Android Gradle Wrapper has not yet been generated, so the GitHub Actions workflow is prepared for future use and cannot pass until a real Wrapper and Android toolchain are available.
-
-Once the environment is ready, the intended Android checks are:
-
-```powershell
-.\gradlew.bat assembleDebug
-.\gradlew.bat :app:externalNativeBuildDebug
-.\gradlew.bat connectedDebugAndroidTest
-```
-
-Instrumented tests require a connected device or emulator. Desktop and core build instructions will be added when those targets exist.
-
-## License
-
-Project-authored material is licensed under the [MIT License](LICENSE). Third-party dependencies may carry different terms; see [LICENSES.md](LICENSES.md). No SDR library has been selected or bundled.
-
-## Contributing and security
-
-Read [CONTRIBUTING.md](CONTRIBUTING.md) before submitting changes. Report vulnerabilities according to [SECURITY.md](SECURITY.md). Do not commit credentials, signing keys, private receiver data, or generated binaries.
