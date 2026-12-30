@@ -1,6 +1,6 @@
 # OpenADSB Feeder
 
-<span style="color:red;"><strong>Upozornění: Tento nástroj byl vytvořen pomocí. Používáš ho na vlastní riziko.</strong></span>
+<span style="color:red;"><strong>Disclaimer: This tool was created using AI. Use it at your own risk.</strong></span>
 
 **OpenADSB Feeder** is an independent, open-source project for receiving ADS-B aircraft broadcasts with RTL-SDR hardware and exposing aircraft data locally. The initial hardware target is the RTL-SDR Blog V4 (R828D). The project does not use Flightradar24 proprietary code or undocumented protocols.
 
