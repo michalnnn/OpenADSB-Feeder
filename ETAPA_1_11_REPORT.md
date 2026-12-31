@@ -73,4 +73,3 @@ Android was not built. Java and javac report Temurin 17.0.21.1. The SDK selected
 The C++ change is limited to tests/core/rtl_tcp_client_tests.cpp. Existing loopback behavior and all three Windows CTests pass. The production rtl_tcp client and socket behavior are unchanged. The fixture, BSD notice, MIT license, security checks and scripts/check-licenses.sh are unchanged.
 
 No commit, push, branch change, dependency install or destructive cleanup was performed.
-

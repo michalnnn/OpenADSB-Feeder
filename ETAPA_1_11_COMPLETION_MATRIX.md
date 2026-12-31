@@ -24,4 +24,3 @@
 ## Remaining limitation
 
 Windows is build- and test-verified. Linux/macOS compiler validation and Android Gradle validation remain NOT RUN because the required host/tooling is not available locally. The correction is ready in the working tree; the original commit d6fbfa0 remains unchanged.
-
