@@ -72,4 +72,3 @@ Qt dostupnost byla ověřena dotazem PowerShellu na `qmake`, `qtpaths`, `qtpaths
 5. Pak samostatně propojit worker s Qt a navrhnout Android USB permission/FD lifecycle. Ověřit každou platformu vlastními testy.
 
 Uživatelské rozhodnutí je potřeba pro externí `rtl_tcp` architekturu či případné zahrnutí GPL komponenty. Bez tohoto rozhodnutí přímý linked backend zůstává `BLOCKED`.
-

@@ -33,4 +33,3 @@
 3. Rozhodnout, zda klient patří do MIT distribuce a jak UI/service zpracuje ručně nakonfigurovaný remote host.
 4. Převést prototyp do `ISdrDevice` worker lifecycle až po testu s reálným externím serverem. Dodat queue/drop metriky a stav, že configure nemá server ACK.
 5. Ověřit kompatibilitu na V4L Lite s `rtl_tcp`, 2 MS/s, 1090 MHz, AGC/gain, unplug/reconnect a skutečnými IQ hodnotami. Pokus s nalezeným externím EXE skončil před připojením klienta zprávou `No supported devices found.`; skutečný hardware test tedy není dokončen.
-

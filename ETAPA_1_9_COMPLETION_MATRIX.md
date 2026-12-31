@@ -31,5 +31,3 @@
 ## Výsledek etapy
 
 Etapa 1.9 je **částečně dokončena**. Bounded capture/replay a lokální C++ ověření jsou implementované a otestované. Živý dekódovací problém zůstává otevřený, protože během tohoto běhu nebylo možné zachytit IQ z fyzického přijímače. Po získání capture lze stejným probe určit, zda stream selhává už v signálové cestě, nebo jde o RF podmínky.
-
-

@@ -43,4 +43,3 @@ No component was installed, no elevated operation was attempted and no license w
 - `git diff --check` completed with exit code 0; Git printed only its LF-to-CRLF conversion notices. No build directory was created.
 
 The exact manual Android environment setup is in [WINDOWS_BUILD.md](WINDOWS_BUILD.md). Installation remains a user action because this stage prohibits installs and automatic license acceptance.
-

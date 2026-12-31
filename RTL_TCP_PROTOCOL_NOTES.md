@@ -63,4 +63,3 @@ Každý příkaz v tomto dialektu má **5 bajtů**: jeden command ID a jeden uns
 `sdr/include/openadsb/sdr/RtlTcpClient.hpp` + `sdr/src/RtlTcpClient.cpp` obsahují malého synchronního socket klienta bez externích knihoven. Výchozí host je `127.0.0.1`, port `1234`. Klient parsuje header, posílá pětibajtové commands, vrací pouze celé I/Q dvojice, udržuje jeden trailing byte mezi krátkými read operacemi a omezuje výstup na 64 KiB. `requestStop()` lze volat z řídicího threadu; síťové read čekání kontroluje stop nejpozději po 50 ms. Připojení/konfiguraci/čtení volá jediný worker.
 
 Klient není zatím `ISdrDevice`, není propojen s Qt/Android a neprovádí automatické reconnecty. Volající musí po EOF resetovat návaznost `ReceiverPipeline` a provést nový connect/configure cycle. Fake-server testy ověřují řetězec až do core, ne kompatibilitu s reálnou distribucí `rtl_tcp`.
-

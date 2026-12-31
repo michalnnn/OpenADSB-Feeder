@@ -192,5 +192,3 @@ The hashes are listed above. git diff --check returned exit code 0; Git printed 
 No dependency or license change was made. The project MIT LICENSE and the fixture BSD-3-Clause notice remain unchanged. The original capture remains untouched.
 
 This stage created only the three requested report documents. No production C++, tests, CMake files, fixtures or capture bytes were changed. Nothing was committed or pushed.
-
-

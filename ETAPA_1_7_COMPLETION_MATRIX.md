@@ -26,4 +26,3 @@
 ## Výsledek etapy
 
 > Audit, návrh a ověření core/replay jsou hotové. Hardwarové propojení OpenADSB s RTL-SDR hotové není. Přímý GPL backend je `BLOCKED` do licenčního rozhodnutí; Qt a Android živý příjem zůstávají `NOT RUN` / `PLANNED`.
-

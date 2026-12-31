@@ -89,4 +89,3 @@ If the chosen native stack uses `libusb_wrap_sys_device`, audit the exact libusb
 - UI: verify start/stop and device-loss events stay responsive; do not publish fake aircraft as live data.
 
 Current project CTest passes the core test/replay suite. It does not cover USB hardware, a real transport client, blocked-read cancellation, or the user's V4L Lite capture.
-

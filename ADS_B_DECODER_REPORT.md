@@ -24,4 +24,3 @@ This is not a full ADS-B or Mode S decoder. DF18, other downlink formats, emerge
 ## Files and licensing
 
 Relevant source: `core/src/modes.cpp`, `core/src/cpr.cpp`, `core/src/aircraft_tracker.cpp` and the corresponding public headers. Tests: `tests/core/station_location_tests.cpp`. No decoder dependency was added. The MIT project license is unchanged; the BSD-3-Clause fixture notice is separate.
-

@@ -26,4 +26,3 @@ The workflow also checks the project and fixture notices, checks changed-file wh
 ## Next steps
 
 Use the normal pull request/review process to publish the prepared workflow, then address actual runner errors. For Windows, follow `WINDOWS_BUILD.md` and `WINDOWS_TOOLCHAIN_REPORT.md`. No installation, license acceptance, commit or push was done here.
-

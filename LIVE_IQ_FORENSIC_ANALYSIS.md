@@ -165,4 +165,3 @@ OpenADSB fixture replay:
 Output: 11 blocks, 356 868 samples, 728 preamble candidates, 207 candidate frames, 142 CRC-valid DF17, 142 messages, 1 aircraft.
 
 Windows Release build and CTest commands and results are recorded in ETAPA_1_10_REPORT.md.
-

@@ -19,4 +19,3 @@ The real-data test uses the project `ReceiverPipeline` on `tests/core/fixtures/d
 ## Limits
 
 No timing/carrier recovery, gain control, resampling, short Mode S replies, SDR hardware or production sensitivity is verified. No C++ test assertion has been executed in this environment.
-

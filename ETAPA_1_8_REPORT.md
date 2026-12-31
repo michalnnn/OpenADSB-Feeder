@@ -55,4 +55,3 @@ Výchozí spojení je localhost. Protokol nemá auth/TLS, ACK, version field, sa
 3. Zabalit client do worker implementace `ISdrDevice` s explicitní state machine, reconnect/backoff, queue/drop metrikami a správným `ReceiverPipeline::resetStream()` při gapu.
 4. Připojit queued status/data do Qt/Android bez blokování UI; Android USB není součástí tohoto TCP experimentu.
 5. Zachytit skutečné raw IQ a independently ověřit konkrétní CRC-valid ADS-B zprávy.
-

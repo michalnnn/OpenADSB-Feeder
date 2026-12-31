@@ -30,5 +30,3 @@
 ## Conclusion
 
 The supplied live capture does not contain a measurable population of CRC-valid DF17 frames. Its candidate frame bit, DF and syndrome distributions are noise-like, while the existing fixture retains 142 valid messages. The evidence favors a problem with usable signal in the capture rather than a demonstrated CRC or I/Q byte-order bug. A specific RF root cause and a possible severe sample timing/rate mismatch still require independent RF evidence.
-
-

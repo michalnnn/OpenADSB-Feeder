@@ -106,4 +106,3 @@ Probe nastavuje střední frekvenci 1090000000 Hz a sample rate 2000000 Hz, akti
 ## Další diagnostický krok
 
 Nejprve získat krátký bounded capture z RTL-SDR V4L Lite a hned jej lokálně přehrát stejným core. Pokud live mode ani replay neobsahují CRC-validní zprávy, capture dovolí měřit U8 amplitudu, pulzní časování a false-positive vzory na stejných datech. Pokud replay zprávy dekóduje, problém je pravděpodobně ve srovnání live/replay stream continuity nebo v konfiguraci/čase live session. Teprve raw data dovolí rozhodnout a přidat cílený regresní test.
-

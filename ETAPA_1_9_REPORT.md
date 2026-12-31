@@ -105,8 +105,3 @@ Potom přehrajte uložený raw záznam stejným core:
     .\build-windows-etapa-1-9\core\Release\openadsb_rtl_tcp_probe.exe --replay-u8iq .\captures\live-run-001\samples.u8iq
 
 Zvolte unikátní název složky; probe existující složku odmítne. Live capture zůstává omezený na 32 MiB. Výsledek replay dovolí porovnat přesně stejná uložená data s live čítači a teprve potom určit, zda je potřeba opravit vstup, časování/PPM detekci, nebo parametry RF.
-
-
-
-
-

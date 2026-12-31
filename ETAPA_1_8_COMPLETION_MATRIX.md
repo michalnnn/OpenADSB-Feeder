@@ -24,4 +24,3 @@
 ## Celkový stav
 
 > Experiment ověřil vlastní client proti lokálnímu fake `rtl_tcp` serveru a předal syntetické IQ do core. Reálný helper/hardware nebyl ověřen. Nejde o hotový SDR backend ani o právní rozhodnutí pro distribuci.
-

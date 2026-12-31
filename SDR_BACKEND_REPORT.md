@@ -18,4 +18,3 @@ The MIT project license is unchanged. The only included third-party binary data 
 - Fake contract test source: **IMPLEMENTED**; CTest **NOT RUN** because CMake/CTest/compiler are absent.
 - Concrete backend: **BLOCKED** pending license/distribution review, implementation and physical RTL-SDR V4/R828D tests.
 - Hardware reception: **NOT RUN**.
-

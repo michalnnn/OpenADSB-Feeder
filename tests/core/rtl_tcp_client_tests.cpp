@@ -18,6 +18,7 @@
 #include <winsock2.h>
 #include <ws2tcpip.h>
 using TestSocket = SOCKET;
+using SocketAddressLength = int;
 constexpr TestSocket kInvalidTestSocket = INVALID_SOCKET;
 void closeTestSocket(TestSocket socket) { if (socket != kInvalidTestSocket) closesocket(socket); }
 #else
@@ -26,6 +27,7 @@ void closeTestSocket(TestSocket socket) { if (socket != kInvalidTestSocket) clos
 #include <sys/socket.h>
 #include <unistd.h>
 using TestSocket = int;
+using SocketAddressLength = socklen_t;
 constexpr TestSocket kInvalidTestSocket = -1;
 void closeTestSocket(TestSocket socket) { if (socket != kInvalidTestSocket) ::close(socket); }
 #endif
@@ -98,13 +100,14 @@ public:
         address.sin_family = AF_INET;
         address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
         address.sin_port = 0;
-        if (bind(listener_, reinterpret_cast<const sockaddr*>(&address), sizeof(address)) != 0 ||
+        const auto address_size = static_cast<SocketAddressLength>(sizeof(address));
+        if (bind(listener_, reinterpret_cast<const sockaddr*>(&address), address_size) != 0 ||
             listen(listener_, 1) != 0) {
             closeTestSocket(listener_);
             listener_ = kInvalidTestSocket;
             return;
         }
-        int address_length = sizeof(address);
+        SocketAddressLength address_length = static_cast<SocketAddressLength>(sizeof(address));
         if (getsockname(listener_, reinterpret_cast<sockaddr*>(&address), &address_length) != 0) {
             closeTestSocket(listener_);
             listener_ = kInvalidTestSocket;
@@ -128,11 +131,7 @@ public:
     void start(Function function) {
         worker_ = std::thread([this, function = std::move(function)]() mutable {
             sockaddr_in client_address{};
-#ifdef _WIN32
-            int address_length = sizeof(client_address);
-#else
-            socklen_t address_length = sizeof(client_address);
-#endif
+            SocketAddressLength address_length = static_cast<SocketAddressLength>(sizeof(client_address));
             const auto client = accept(listener_, reinterpret_cast<sockaddr*>(&client_address), &address_length);
             if (client == kInvalidTestSocket) return;
             function(client);

@@ -53,4 +53,3 @@ Surface CPR and TC19 expected values in source are based on the published worked
 - Resolve Qt module licensing and install a reviewed Qt 6 development package before a Qt build.
 - Do not add a production RTL-SDR backend until its license/distribution path and Android USB FD behavior are reviewed and hardware-tested.
 - Continue unsupported Mode S/DF18, emergency/squawk, quality metadata and output/service work.
-

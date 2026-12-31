@@ -46,4 +46,3 @@ Stav k **2026-12-30 UTC**. Použité stavy jsou přesně: `IMPLEMENTED`, `BUILD 
 | 2026-12-30 | `git diff --check` | 0 | Bez whitespace chyb; pouze line-ending notices |
 
 Etapa 1.4 nemá úspěšný CMake build, CTest, Android build, Qt build ani CI běh. Test source není důkazem runtime úspěchu.
-

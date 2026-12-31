@@ -39,4 +39,3 @@ Veřejné `rtl-sdr-rs` API dokumentuje `open_with_fd`, ale kód nebyl převzat. 
 3. Při externím helperu nepřibalovat jeho binární soubory ani knihovny bez auditu konkrétních podmínek. Právně posoudit hranici procesu i nového protokolového klienta.
 4. Auditovat každý Soapy modul a transitive driver samostatně.
 5. Nepřidávat SDRplay ani jiné vendor SDK bez přezkoumání a přijetí jejich platformních/distribučních licencí.
-
