@@ -53,7 +53,8 @@ public:
                    std::chrono::milliseconds header_timeout = std::chrono::seconds(3));
 
     // Sends center frequency, sample rate, tuner gain mode, optional manual
-    // tuner gain (tenths of dB), and RTL2832 AGC mode. rtl_tcp has no ACK.
+    // tuner gain (tenths of dB), and RTL2832 AGC mode. With tuner AGC off,
+    // an explicit manual gain is required; rtl_tcp has no ACK.
     Result configure(std::uint32_t center_frequency_hz,
                      std::uint32_t sample_rate_hz,
                      bool tuner_agc_enabled,

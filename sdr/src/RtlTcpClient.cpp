@@ -15,6 +15,7 @@
 #include <cerrno>
 #include <fcntl.h>
 #include <netdb.h>
+#include <netinet/in.h>
 #include <sys/select.h>
 #include <sys/socket.h>
 #include <unistd.h>
@@ -314,8 +315,8 @@ Result Client::configure(std::uint32_t center_frequency_hz,
                          bool rtl_agc_enabled) {
     if (!connected()) return error(Status::NotConnected, "rtl_tcp is not connected");
     if (center_frequency_hz == 0 || sample_rate_hz == 0 ||
-        (tuner_agc_enabled && manual_gain_tenths_db.has_value())) {
-        return error(Status::InvalidArgument, "invalid frequency, rate or conflicting gain settings");
+        (tuner_agc_enabled == manual_gain_tenths_db.has_value())) {
+        return error(Status::InvalidArgument, "invalid frequency, rate or AGC/manual-gain combination");
     }
     auto result = impl_->sendCommand(0x01, center_frequency_hz);
     if (!result.ok()) return result;

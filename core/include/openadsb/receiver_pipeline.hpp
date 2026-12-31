@@ -42,6 +42,9 @@ public:
     const IqDemodulatorStatistics& demodulatorStatistics() const noexcept;
     bool setSurfaceReferenceCoordinates(const Coordinates& reference);
     std::vector<AircraftState> aircraftSnapshot() const;
+    std::vector<AircraftSummary> aircraftSummarySnapshot(std::size_t max_aircraft) const;
+    std::size_t expireStaleAircraft(std::uint64_t now_ms, std::uint64_t timeout_ms);
+    std::size_t trackedAircraftCount() const noexcept;
     void resetStream() noexcept;
     void clear() noexcept;
 

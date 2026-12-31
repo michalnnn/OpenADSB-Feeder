@@ -59,10 +59,8 @@ public:
 
     openadsb::sdr::Result configure(const openadsb::sdr::DeviceConfig& config) override {
         if (status_ != openadsb::sdr::DeviceStatus::Open) return invalidState();
-        if (config.center_frequency_hz == 0 || config.sample_rate_hz == 0 ||
-            (config.gain_db && !std::isfinite(*config.gain_db))) {
-            return {openadsb::sdr::ErrorCode::UnsupportedConfiguration, "Invalid fake configuration"};
-        }
+        const auto validation = openadsb::sdr::validateDeviceConfig(config);
+        if (!validation.ok()) return validation;
         config_ = config;
         configured_ = true;
         return {};
@@ -70,30 +68,41 @@ public:
 
     openadsb::sdr::Result setFrequency(std::uint64_t frequency_hz) override {
         if (status_ != openadsb::sdr::DeviceStatus::Open) return invalidState();
-        if (frequency_hz == 0) return {openadsb::sdr::ErrorCode::UnsupportedConfiguration, "Zero frequency"};
-        config_.center_frequency_hz = frequency_hz;
+        auto candidate = config_;
+        candidate.center_frequency_hz = frequency_hz;
+        const auto validation = openadsb::sdr::validateDeviceConfig(candidate);
+        if (!validation.ok()) return validation;
+        config_ = candidate;
         return {};
     }
 
     openadsb::sdr::Result setSampleRate(std::uint32_t sample_rate_hz) override {
         if (status_ != openadsb::sdr::DeviceStatus::Open) return invalidState();
-        if (sample_rate_hz == 0) return {openadsb::sdr::ErrorCode::UnsupportedConfiguration, "Zero sample rate"};
-        config_.sample_rate_hz = sample_rate_hz;
+        auto candidate = config_;
+        candidate.sample_rate_hz = sample_rate_hz;
+        const auto validation = openadsb::sdr::validateDeviceConfig(candidate);
+        if (!validation.ok()) return validation;
+        config_ = candidate;
         return {};
     }
 
     openadsb::sdr::Result setGain(std::optional<double> gain_db) override {
         if (status_ != openadsb::sdr::DeviceStatus::Open) return invalidState();
-        if (gain_db && !std::isfinite(*gain_db)) {
-            return {openadsb::sdr::ErrorCode::UnsupportedConfiguration, "Non-finite gain"};
-        }
-        config_.gain_db = gain_db;
+        auto candidate = config_;
+        candidate.gain_db = gain_db;
+        const auto validation = openadsb::sdr::validateDeviceConfig(candidate);
+        if (!validation.ok()) return validation;
+        config_ = candidate;
         return {};
     }
 
     openadsb::sdr::Result setAgc(bool enabled) override {
         if (status_ != openadsb::sdr::DeviceStatus::Open) return invalidState();
-        config_.agc_enabled = enabled;
+        auto candidate = config_;
+        candidate.agc_enabled = enabled;
+        const auto validation = openadsb::sdr::validateDeviceConfig(candidate);
+        if (!validation.ok()) return validation;
+        config_ = candidate;
         return {};
     }
 
@@ -126,7 +135,7 @@ public:
         output.samples.assign(samples_.begin() + static_cast<std::ptrdiff_t>(sample_cursor_),
                               samples_.begin() + static_cast<std::ptrdiff_t>(sample_cursor_ + count));
         output.monotonic_timestamp_ns = 123456789U + sample_cursor_;
-        output.overrun = sample_cursor_ == 0;
+        output.overrun_status = sample_cursor_ == 0 ? openadsb::sdr::OverrunStatus::Overrun : openadsb::sdr::OverrunStatus::NoOverrun;
         sample_cursor_ += count;
         return {};
     }
@@ -198,6 +207,11 @@ int main() {
     expect(contract_device && contract_device->open().ok() &&
                contract_device->configure(sdr::DeviceConfig{0U, 0U, std::nullopt, false}).error ==
                    sdr::ErrorCode::UnsupportedConfiguration &&
+               contract_device->configure(sdr::DeviceConfig{1090000000U, 2000000U, std::nullopt, false}).error ==
+                   sdr::ErrorCode::UnsupportedConfiguration &&
+               contract_device->configure(sdr::DeviceConfig{1090000000U, 2000000U, 0.0, true}).error ==
+                   sdr::ErrorCode::UnsupportedConfiguration &&
+               contract_device->configure(sdr::DeviceConfig{1090000000U, 2000000U, std::nullopt, true}).ok() &&
                contract_device->configure(sdr::DeviceConfig{1090000000U, 2000000U, 0.0, false}).ok() &&
                contract_device->start().ok() &&
                contract_device->getStatus() == sdr::DeviceStatus::Streaming,
@@ -205,10 +219,10 @@ int main() {
     sdr::SampleBlock contract_samples;
     const auto first_contract_read = contract_device->readSamples(contract_samples, 2);
     expect(first_contract_read.ok() && contract_samples.samples.size() == 2 &&
-               contract_samples.monotonic_timestamp_ns == 123456789U && contract_samples.overrun,
+               contract_samples.monotonic_timestamp_ns == 123456789U && contract_samples.overrun_status == sdr::OverrunStatus::Overrun,
            "SDR test double returns bounded samples with timestamp and overrun metadata");
     const auto second_contract_read = contract_device->readSamples(contract_samples, 2);
-    expect(second_contract_read.ok() && contract_samples.samples.size() == 1 && !contract_samples.overrun,
+    expect(second_contract_read.ok() && contract_samples.samples.size() == 1 && contract_samples.overrun_status == sdr::OverrunStatus::NoOverrun,
            "SDR test double returns the final partial sample block without a false overrun");
     const auto exhausted_contract_read = contract_device->readSamples(contract_samples, 2);
     expect(exhausted_contract_read.error == sdr::ErrorCode::IoError &&
@@ -223,7 +237,7 @@ int main() {
            "SDR test double rejects repeated stop and supports a second start");
     const auto restarted_contract_read = contract_device->readSamples(contract_samples, 1);
     expect(restarted_contract_read.ok() && contract_samples.samples.size() == 1 &&
-               contract_samples.overrun,
+               contract_samples.overrun_status == sdr::OverrunStatus::Overrun,
            "SDR test double starts a fresh sample sequence after restart");
     expect(contract_device->stop().ok(), "SDR test double stops the restarted stream");
     contract_device->close();
@@ -627,6 +641,11 @@ int main() {
     const auto bounded_history = tracker.find(0x40621D);
     expect(bounded_history && bounded_history->position_history.size() == 1,
            "tracker bounds position history to its configured capacity");
+    const auto position_summary = tracker.summarySnapshot(1U);
+    expect(position_summary.size() == 1U && position_summary.front().icao_address == 0x40621DU &&
+               position_summary.front().position.has_value() &&
+               position_summary.front().valid_message_count == 4U,
+           "bounded display summary retains CPR position and message count without history copies");
     auto out_of_order = decodeDf17(airborne_position_frame, 2400);
     expect(out_of_order && tracker.ingest(*out_of_order) == TrackerUpdateStatus::RejectedOutOfOrder,
            "tracker rejects out-of-order messages for an existing aircraft");
@@ -655,6 +674,10 @@ int main() {
     expect(sorted_snapshot.size() == 2 && sorted_snapshot[0].icao_address == 0x123456 &&
                sorted_snapshot[1].icao_address == 0x40621D,
            "tracker snapshots are sorted by ICAO address");
+    const auto newest_summary = tracker.summarySnapshot(1U);
+    expect(newest_summary.size() == 1U && newest_summary.front().icao_address == 0x123456U &&
+               newest_summary.front().last_seen_ms == 2600U,
+           "bounded aircraft summary selects the most recently observed aircraft");
     Df17Message capacity_message;
     capacity_message.icao_address = 0x654321;
     capacity_message.received_at_ms = 2700;
@@ -663,6 +686,8 @@ int main() {
            "tracker refuses aircraft beyond its configured capacity");
     expect(tracker.expireStale(3500, 1000) == 1 && tracker.size() == 1,
            "tracker expires only aircraft beyond the configured age");
+    expect(tracker.summarySnapshot(10U).size() == 1U,
+           "display summaries reflect tracker stale-aircraft expiration");
 
     AircraftTracker velocity_tracker(1, 1);
     expect(decoded_ground_velocity &&

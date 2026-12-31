@@ -1,24 +1,23 @@
-# GitHub readiness checklist
+# GitHub release readiness checklist
+
+Current candidate: v0.1.0-alpha.1. This checklist records the release preparation state; GitHub CLI is not installed locally, so the final GitHub Release asset step requires manual completion if no supported authenticated tool is available.
 
 | Check | Status | Finding |
 |---|---|---|
-| MIT project license preserved | IMPLEMENTED | `LICENSE` unchanged |
-| Third-party dependency/license changes | TESTED | No dependencies added; existing Gradle declarations unchanged |
-| Android/C++ workflow source | IMPLEMENTED | Android job retained; Linux/Windows CMake/CTest matrix added |
-| GitHub Actions execution for current changes | NOT RUN | No push/PR performed; local changes have not been tested on runners |
-| Android and C++ build verification | NOT RUN | Required local toolchains unavailable |
-| Instrumented Android tests | NOT RUN | No local Android SDK/device/emulator |
-| Secret/private-key/token and absolute user-path scan | TESTED | No matching patterns or Windows user-profile paths found in project files |
-| Build artifact/keystore scan | TESTED | No APK/AAB/native binary/keystore artifacts found |
-| README/support claims | IMPLEMENTED | Updated to mark partial DF17, manual station UI and all unsupported features accurately |
-| SDR compatibility matrix | IMPLEMENTED | `SDR_COMPATIBILITY_MATRIX.md`; no hardware support claimed |
-| Report set | IMPLEMENTED | Overnight, platform readiness, test results, SDR matrix and checklist files added |
-| Commit/push/release | IMPLEMENTED | None performed |
-| Public release readiness | BLOCKED | Must first build/test on supported runners, review current C++/Kotlin changes and resolve SDR license/backend decisions |
+| MIT project license | TESTED | scripts/check-licenses.sh verifies MIT and BSD-3-Clause fixture notices |
+| Public IQ fixture | TESTED | Fixture hash and notices pass the repository license script |
+| Source and docs review | TESTED | Etapa 2.0–2.4 changes reviewed; current limits are documented |
+| Credential-pattern scan | TESTED | No PEM private key, common GitHub token, AWS access ID or Google API key patterns found in release candidates |
+| Build/capture/local config exclusion | TESTED | .gitignore excludes build output, APKs, captures/ and local.properties; capture is not tracked |
+| Windows Release CMake | BUILD VERIFIED | Configure/build exit 0 |
+| Windows CTest | TESTED | 3/3 passed |
+| Android NDK/APK | BUILD VERIFIED | Four ABIs; APK versionName 0.1.0-alpha.1 |
+| Android instrumentation | TESTED | 8/8 on Android 17 / API 37 emulator |
+| Android JVM unit tests | NOT RUN | testDebugUnitTest NO-SOURCE |
+| Android lint | TESTED | 6 warnings, 0 errors |
+| Physical Android/RTL-SDR | NOT RUN | No physical device or live rtl_tcp/SDR session used |
+| Remote tag/release conflict | TESTED | No remote v0.1.0-alpha.1 tag; GitHub Releases API returned 404 for this version |
+| GitHub CLI | NOT RUN | gh executable is not installed; no release was created by this checklist |
+| GitHub pre-release asset | PLANNED | GitHub CLI is unavailable; upload the renamed APK and RELEASE_NOTES.md from the GitHub release page after branch/tag publication |
 
-## Human review still required before publication
-
-- Review the new C++ DF17 parser and Android SQLite/JNI code after builds and test runs become available.
-- Trigger and inspect GitHub Actions on a PR or other approved remote run.
-- Decide whether and how to distribute a GPL RTL-SDR backend, or select a reviewed alternative.
-- Keep Android, Qt desktop, web/admin and network output claims limited to the currently implemented and verified scope.
+The release artifact is a debug-signed APK and is not suitable for Play Store or production distribution. If GitHub CLI remains unavailable, publish the branch and tag, then create a GitHub pre-release manually and upload OpenADSB-Feeder-0.1.0-alpha.1-android.apk with RELEASE_NOTES.md.

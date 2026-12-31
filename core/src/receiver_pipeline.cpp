@@ -63,8 +63,20 @@ bool ReceiverPipeline::setSurfaceReferenceCoordinates(const Coordinates& referen
     return tracker_.setSurfaceReferenceCoordinates(reference);
 }
 
+std::size_t ReceiverPipeline::trackedAircraftCount() const noexcept {
+    return tracker_.size();
+}
+
 std::vector<AircraftState> ReceiverPipeline::aircraftSnapshot() const {
     return tracker_.snapshot();
+}
+
+std::vector<AircraftSummary> ReceiverPipeline::aircraftSummarySnapshot(std::size_t max_aircraft) const {
+    return tracker_.summarySnapshot(max_aircraft);
+}
+
+std::size_t ReceiverPipeline::expireStaleAircraft(std::uint64_t now_ms, std::uint64_t timeout_ms) {
+    return tracker_.expireStale(now_ms, timeout_ms);
 }
 
 void ReceiverPipeline::resetStream() noexcept {

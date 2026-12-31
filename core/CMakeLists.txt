@@ -32,9 +32,14 @@ if(BUILD_TESTING AND NOT ANDROID)
 
     add_executable(openadsb_rtl_tcp_tests
         ${CMAKE_CURRENT_SOURCE_DIR}/../tests/core/rtl_tcp_client_tests.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/../app/src/main/cpp/native_receiver_session.cpp
     )
     find_package(Threads REQUIRED)
+    target_include_directories(openadsb_rtl_tcp_tests PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/../app/src/main/cpp
+    )
     target_link_libraries(openadsb_rtl_tcp_tests PRIVATE
+        openadsb_rtl_tcp_device
         openadsb_rtl_tcp_client
         openadsb_core
         Threads::Threads

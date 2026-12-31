@@ -1,14 +1,24 @@
 package org.openadsb.feeder
 
+import android.Manifest
+import android.content.ComponentName
+import android.content.Intent
+import android.content.ServiceConnection
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
+import android.os.IBinder
 import androidx.activity.ComponentActivity
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.lifecycle.lifecycleScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -19,13 +29,101 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
 
 class MainActivity : ComponentActivity() {
     private val stationRepository by lazy { StationLocationRepository(applicationContext) }
+    private val receiverStateMutable = MutableStateFlow(ReceiverUiState())
+    private val receiverPermissionMessageMutable = MutableStateFlow<String?>(null)
+    private var pendingReceiverConfig: ReceiverConfig? = null
+    private var receiverStateJob: Job? = null
+    private var isReceiverBound = false
+
+    private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        val pending = pendingReceiverConfig
+        pendingReceiverConfig = null
+        if (granted && pending != null) {
+            startReceiverService(pending)
+        } else if (pending != null) {
+            receiverPermissionMessageMutable.value =
+                "Notification permission was denied. The app did not start its foreground receiver service."
+        }
+    }
+
+    private val receiverConnection = object : ServiceConnection {
+        override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
+            val localBinder = binder as? ReceiverService.LocalBinder ?: return
+            receiverStateJob?.cancel()
+            receiverStateJob = lifecycleScope.launch {
+                localBinder.receiverState.collect { receiverStateMutable.value = it }
+            }
+        }
+
+        override fun onServiceDisconnected(name: ComponentName?) {
+            receiverStateJob?.cancel()
+            receiverStateMutable.value = ReceiverUiState(
+                phase = ReceiverPhase.ERROR,
+                lastError = "Android disconnected from the receiver service.",
+            )
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { FeederApp(stationRepository) }
+        setContent {
+            FeederApp(
+                stationRepository = stationRepository,
+                receiverState = receiverStateMutable.asStateFlow(),
+                receiverPermissionMessage = receiverPermissionMessageMutable.asStateFlow(),
+                onStartReceiver = ::requestReceiverStart,
+                onStopReceiver = ::stopReceiverService,
+            )
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (!isReceiverBound) {
+            isReceiverBound = bindService(Intent(this, ReceiverService::class.java), receiverConnection, BIND_AUTO_CREATE)
+        }
+    }
+
+    override fun onStop() {
+        receiverStateJob?.cancel()
+        receiverStateJob = null
+        if (isReceiverBound) {
+            unbindService(receiverConnection)
+            isReceiverBound = false
+        }
+        super.onStop()
+    }
+
+    private fun requestReceiverStart(config: ReceiverConfig) {
+        receiverPermissionMessageMutable.value = null
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            pendingReceiverConfig = config
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            return
+        }
+        startReceiverService(config)
+    }
+
+    private fun startReceiverService(config: ReceiverConfig) {
+        val intent = Intent(this, ReceiverService::class.java)
+            .setAction(ReceiverService.ACTION_START)
+            .putExtra(ReceiverService.EXTRA_HOST, config.host)
+            .putExtra(ReceiverService.EXTRA_PORT, config.port)
+        startForegroundService(intent)
+    }
+
+    private fun stopReceiverService() {
+        startService(Intent(this, ReceiverService::class.java).setAction(ReceiverService.ACTION_STOP))
     }
 
     override fun onDestroy() {
@@ -37,9 +135,18 @@ class MainActivity : ComponentActivity() {
 private val feederPages = listOf("Dashboard", "Live map", "Aircraft", "Setup")
 
 @Composable
-private fun FeederApp(stationRepository: StationLocationRepository) {
+private fun FeederApp(
+    stationRepository: StationLocationRepository,
+    receiverState: StateFlow<ReceiverUiState>,
+    receiverPermissionMessage: StateFlow<String?>,
+    onStartReceiver: (ReceiverConfig) -> Unit,
+    onStopReceiver: () -> Unit,
+) {
     var selectedPage by rememberSaveable { mutableIntStateOf(0) }
+    var selectedAircraftIcao by rememberSaveable { mutableStateOf<String?>(null) }
     var demoRunning by rememberSaveable { mutableStateOf(false) }
+    val actualReceiverState by receiverState.collectAsState()
+    val permissionMessage by receiverPermissionMessage.collectAsState()
 
     MaterialTheme(
         colorScheme = darkColorScheme(
@@ -68,18 +175,33 @@ private fun FeederApp(stationRepository: StationLocationRepository) {
                 0 -> DashboardScreen(
                     demoRunning = demoRunning,
                     onDemoRunningChange = { demoRunning = it },
+                    receiverState = actualReceiverState,
+                    receiverPermissionMessage = permissionMessage,
+                    onStartReceiver = onStartReceiver,
+                    onStopReceiver = onStopReceiver,
                     modifier = Modifier.padding(contentPadding),
                 )
-                1 -> UnavailableScreen(
-                    title = "Live map",
-                    message = "No receiver or aircraft position source is connected. Map data is not available in this demo.",
+                1 -> LiveMapScreen(
+                    state = actualReceiverState,
                     modifier = Modifier.padding(contentPadding),
                 )
-                2 -> UnavailableScreen(
-                    title = "Aircraft",
-                    message = "There are no live aircraft records. The shared core can decode and track DF17, but no receiver source is connected.",
-                    modifier = Modifier.padding(contentPadding),
-                )
+                2 -> {
+                    val selectedAircraft = actualReceiverState.aircraft.firstOrNull { it.icaoHex == selectedAircraftIcao }
+                    if (selectedAircraftIcao == null) {
+                        AircraftListScreen(
+                            aircraft = actualReceiverState.aircraft,
+                            receiverHasFreshIq = actualReceiverState.hasFreshIq,
+                            onSelectAircraft = { selectedAircraftIcao = it.icaoHex },
+                            modifier = Modifier.padding(contentPadding),
+                        )
+                    } else {
+                        AircraftDetailScreen(
+                            aircraft = selectedAircraft,
+                            onBack = { selectedAircraftIcao = null },
+                            modifier = Modifier.padding(contentPadding),
+                        )
+                    }
+                }
                 else -> StationSetupScreen(
                     repository = stationRepository,
                     modifier = Modifier.padding(contentPadding),
@@ -218,8 +340,29 @@ private fun StationSetupScreen(repository: StationLocationRepository, modifier: 
 private fun DashboardScreen(
     demoRunning: Boolean,
     onDemoRunningChange: (Boolean) -> Unit,
+    receiverState: ReceiverUiState,
+    receiverPermissionMessage: String?,
+    onStartReceiver: (ReceiverConfig) -> Unit,
+    onStopReceiver: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var rtlTcpHost by rememberSaveable { mutableStateOf("127.0.0.1") }
+    var rtlTcpPort by rememberSaveable { mutableStateOf("1234") }
+    val receiverActive = receiverState.phase in setOf(
+        ReceiverPhase.CONNECTING,
+        ReceiverPhase.STREAMING,
+        ReceiverPhase.RECONNECTING,
+        ReceiverPhase.STOPPING,
+    )
+    val receiverStatus = when {
+        receiverState.hasFreshIq -> "LIVE · IQ RECEIVED"
+        receiverState.phase == ReceiverPhase.CONNECTING -> "Connecting"
+        receiverState.phase == ReceiverPhase.STREAMING -> "Connected · waiting for IQ"
+        receiverState.phase == ReceiverPhase.RECONNECTING -> "Reconnecting"
+        receiverState.phase == ReceiverPhase.STOPPING -> "Stopping"
+        receiverState.phase == ReceiverPhase.ERROR -> "Error"
+        else -> "Stopped"
+    }
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -234,7 +377,56 @@ private fun DashboardScreen(
         Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17313A))) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("DEMO MODE", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-                Text("No live SDR or aircraft data is being received.")
+                Text("Demo controls below are separate from the external RTL-TCP receiver and do not generate aircraft data.")
+            }
+        }
+
+        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("External RTL-TCP receiver", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "Connect to a separately running rtl_tcp server. Default endpoint is localhost; Android USB reception is not implemented.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedTextField(
+                    value = rtlTcpHost,
+                    onValueChange = { rtlTcpHost = it },
+                    label = { Text("rtl_tcp host") },
+                    singleLine = true,
+                    enabled = !receiverActive,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = rtlTcpPort,
+                    onValueChange = { rtlTcpPort = it.filter { character -> character.isDigit() }.take(5) },
+                    label = { Text("Port") },
+                    singleLine = true,
+                    enabled = !receiverActive,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text(receiverStatus, color = if (receiverState.hasFreshIq) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold)
+                receiverState.lastError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                receiverPermissionMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Button(
+                        onClick = {
+                            val port = rtlTcpPort.toIntOrNull() ?: 0
+                            onStartReceiver(ReceiverConfig(host = rtlTcpHost.trim(), port = port))
+                        },
+                        enabled = !receiverActive && rtlTcpHost.isNotBlank() && (rtlTcpPort.toIntOrNull() ?: 0) in 1..65535,
+                    ) { Text("START RECEIVER") }
+                    OutlinedButton(onClick = onStopReceiver, enabled = receiverActive || receiverState.phase == ReceiverPhase.ERROR) {
+                        Text("STOP")
+                    }
+                }
+                ReceiverCounter("IQ blocks", receiverState.acceptedIqBlocks)
+                ReceiverCounter("IQ samples", receiverState.processedIqSamples)
+                ReceiverCounter("Preamble candidates", receiverState.preambleCandidates)
+                ReceiverCounter("Candidate frames", receiverState.candidateFrames)
+                ReceiverCounter("CRC-valid DF17", receiverState.crcValidDf17Frames)
+                ReceiverCounter("Decoded messages", receiverState.decodedMessages)
+                ReceiverCounter("Tracked aircraft", receiverState.trackedAircraft)
             }
         }
 
@@ -274,10 +466,148 @@ private fun DashboardScreen(
         }
 
         Text(
-            "The shared C++ core can decode and track selected DF17 messages. Android receiver input, USB reception, receiver-data storage and network outputs are not connected yet.",
+            "The shared C++ core processes actual IQ delivered by the external rtl_tcp connection. Direct USB reception, receiver-data storage and network outputs are not implemented.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+}
+
+@Composable
+private fun ReceiverCounter(label: String, value: Long) {
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value.toString(), fontWeight = FontWeight.Medium)
+    }
+}
+
+@Composable
+private fun AircraftListScreen(
+    aircraft: List<AircraftUiModel>,
+    receiverHasFreshIq: Boolean,
+    onSelectAircraft: (AircraftUiModel) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text("AIRCRAFT", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        Text("Tracked aircraft", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
+        Text(
+            if (receiverHasFreshIq) "Records come from CRC-valid DF17 messages received by the active pipeline."
+            else "Showing retained receiver records only; no current live IQ status.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (aircraft.isEmpty()) {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Text("No aircraft records are currently tracked by the receiver pipeline.", Modifier.padding(16.dp))
+            }
+        } else {
+            Text("${aircraft.size} aircraft shown · display limited to the 100 most recently seen", style = MaterialTheme.typography.bodySmall)
+            aircraft.forEach { item ->
+                Card(
+                    modifier = Modifier.fillMaxWidth().clickable { onSelectAircraft(item) },
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                ) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(item.callsign ?: item.icaoHex, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text("ICAO ${item.icaoHex}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (item.hasValidPosition) Text("${item.latitudeDegrees}, ${item.longitudeDegrees} · ${item.positionSource}")
+                        item.barometricAltitudeFeet?.let { Text("Barometric altitude: $it ft") }
+                        Text("${item.validMessageCount} valid messages · last seen ${item.ageSeconds()} s ago")
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AircraftDetailScreen(
+    aircraft: AircraftUiModel?,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        OutlinedButton(onClick = onBack) { Text("BACK TO AIRCRAFT") }
+        if (aircraft == null) {
+            Text("Aircraft record expired or is no longer available.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            return@Column
+        }
+        Text("AIRCRAFT DETAIL", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        Text(aircraft.callsign ?: aircraft.icaoHex, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
+        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                AircraftDetailRow("ICAO address", aircraft.icaoHex)
+                aircraft.callsign?.let { AircraftDetailRow("Callsign", it) }
+                if (aircraft.hasValidPosition) {
+                    AircraftDetailRow("Latitude", "${aircraft.latitudeDegrees}°")
+                    AircraftDetailRow("Longitude", "${aircraft.longitudeDegrees}°")
+                    AircraftDetailRow("Position source", aircraft.positionSource ?: "Unknown")
+                } else {
+                    AircraftDetailRow("Position", "No valid CPR position decoded")
+                }
+                aircraft.barometricAltitudeFeet?.let { AircraftDetailRow("Barometric altitude", "$it ft") }
+                aircraft.airborneSpeedKnots?.let {
+                    AircraftDetailRow("Airborne speed", "${"%.1f".format(it)} kt · ${aircraft.airborneSpeedType ?: "type unavailable"}")
+                }
+                aircraft.airborneDirectionDegrees?.let { AircraftDetailRow("Airborne direction", "${"%.1f".format(it)}°") }
+                aircraft.surfaceGroundSpeedKnots?.let {
+                    val suffix = if (aircraft.surfaceGroundSpeedIsLowerBound) " or faster" else ""
+                    AircraftDetailRow("Surface ground speed", "${"%.1f".format(it)} kt$suffix")
+                }
+                aircraft.surfaceGroundTrackDegrees?.let { AircraftDetailRow("Surface ground track", "${"%.1f".format(it)}° true") }
+                aircraft.verticalRateFeetPerMinute?.let {
+                    AircraftDetailRow("Vertical rate", "$it ft/min · ${aircraft.verticalRateSource ?: "source unavailable"}")
+                }
+                AircraftDetailRow("Valid messages", aircraft.validMessageCount.toString())
+                AircraftDetailRow("Last seen", "${aircraft.ageSeconds()} s ago")
+            }
+        }
+        Text("Only values present in decoded and tracked ADS-B messages are shown.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun LiveMapScreen(state: ReceiverUiState, modifier: Modifier = Modifier) {
+    val positionedAircraft = state.aircraft.filter { it.hasValidPosition }
+    Column(
+        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text("MAP", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        Text("Live positions", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
+        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("MAP PROVIDER NOT CONFIGURED", fontWeight = FontWeight.Bold)
+                Text("No map tiles or map SDK are configured. The coordinates below are decoded CPR positions from tracked aircraft; no basemap is implied.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        if (positionedAircraft.isEmpty()) {
+            Text("No valid aircraft positions are currently available.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else {
+            positionedAircraft.forEach { item ->
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(item.callsign ?: item.icaoHex, fontWeight = FontWeight.SemiBold)
+                        Text("${item.latitudeDegrees}, ${item.longitudeDegrees} · ${item.positionSource}")
+                        Text("Last seen ${item.ageSeconds()} s ago", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AircraftDetailRow(label: String, value: String) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, fontWeight = FontWeight.Medium)
     }
 }
 

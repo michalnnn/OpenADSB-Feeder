@@ -2,33 +2,30 @@
 
 ## Portable C++ core
 
-Requirements: CMake 3.22.1 or newer and a C++17 compiler (MSVC 2022, GCC or Clang). The core and tests have no external C++ library dependencies. The optional desktop target requires Qt 6.2 or newer.
+Requirements: CMake 3.22.1 or newer and a C++17 compiler (MSVC, GCC or Clang). The core and tests have no external C++ library dependencies. The optional desktop target requires Qt 6.2 or newer.
 
-```sh
-cmake -S . -B build/core -DBUILD_TESTING=ON
-cmake --build build/core --config Release
-ctest --test-dir build/core --build-config Release --output-on-failure
-```
+    cmake -S . -B build/core -DBUILD_TESTING=ON
+    cmake --build build/core --config Release
+    ctest --test-dir build/core --build-config Release --output-on-failure
 
-The tests cover station coordinate validation/geodesics, DF17 CRC and fields, global airborne and reference-based surface CPR, TC19 velocity, aircraft tracking, unsigned IQ conversion, synthetic 2 MS/s DF17 demodulation and a real public IQ fixture replay through `ReceiverPipeline`. Source test coverage does not imply that tests have run. They do not test timing/frequency recovery, complete ADS-B decoding, a database or SDR hardware.
+The Windows Release build and all three CTest cases passed for v0.1.0-alpha.1. The public raw-IQ fixture replay produced 142 CRC-valid DF17 frames and one tracked aircraft. Test-source coverage does not imply complete ADS-B support or hardware reception.
 
 ## Android
 
-The Android project uses JDK 17, Android Gradle Plugin 8.7.3, Kotlin 2.0.21, Gradle 8.9, Android SDK Platform 35, Build Tools 34.0.0, NDK 27.0.12077973 and CMake 3.22.1. GitHub Actions provisions Gradle 8.9. The repository currently has no Gradle Wrapper, so a locally installed Gradle 8.9 is needed before running:
+The Android project uses JDK 17, Android Gradle Plugin 8.7.3, Kotlin 2.0.21, Gradle 8.9, Android SDK Platform 35, Build Tools 34.0.0, NDK 27.0.12077973 and Android CMake 3.22.1. The repository has no Gradle Wrapper, so a locally installed Gradle 8.9 is needed. Install Android SDK components and accept their terms through official tooling as appropriate; this project's workflow does not accept Android SDK licenses automatically.
 
-```sh
-gradle --no-daemon assembleDebug :app:externalNativeBuildDebug
-```
+    gradle --no-daemon :app:externalNativeBuildDebug :app:assembleDebug
+    gradle --no-daemon :app:testDebugUnitTest :app:connectedDebugAndroidTest :app:lintDebug
 
-The Android CMake target adds the same `core` CMake target used by the standalone CMake build and links `openadsb_native` against it. CI builds the debug APK/JNI target, runs `testDebugUnitTest` and `lintDebug`, and compiles `assembleDebugAndroidTest`. Instrumentation execution requires a suitable device or emulator and is not included in the current hosted workflow. On this Windows machine, the Android build was **NOT RUN** because JDK 17, Gradle, Android SDK/NDK and ADB are absent. The shared C++ core itself was built and tested on Windows; that does not verify Android ABI packaging or JNI execution. See [ETAPA_1_6_REPORT.md](ETAPA_1_6_REPORT.md) for the exact inventory and results.
+The first command builds the JNI/native targets and debug APK. connectedDebugAndroidTest needs an attached device or emulator. For v0.1.0-alpha.1, the native/APK build passed and 8/8 instrumentation tests passed on an Android 17 emulator. testDebugUnitTest currently reports NO-SOURCE; lint completes with six warnings and no errors.
+
+The Android CMake project includes the same core target used by standalone CMake and links openadsb_native to openadsb_core and openadsb_rtl_tcp_device. This verifies a shared source target, not live RTL-SDR operation.
 
 ## Desktop
 
-The Qt 6 Widgets desktop shell is optional and is not required by the core or Android build. Install Qt 6.2 or newer with its CMake package, then configure it with:
+The optional Qt 6 Widgets shell is not required by the core or Android build. With Qt 6.2 or newer installed:
 
-```sh
-cmake -S . -B build/desktop -DBUILD_TESTING=ON -DOPENADSB_BUILD_QT_DESKTOP=ON
-cmake --build build/desktop --config Release
-```
+    cmake -S . -B build/desktop -DBUILD_TESTING=ON -DOPENADSB_BUILD_QT_DESKTOP=ON
+    cmake --build build/desktop --config Release
 
-The shell links `openadsb_core` and can replay raw interleaved unsigned 8-bit I/Q capture files at 2 MS/s. It does not configure or receive from SDR hardware, and no map tiles or durable station storage are included. This target has not been compiled in the current environment. Installers, concrete SDR backends and platform packages remain unimplemented.
+The shell can replay raw interleaved unsigned 8-bit I/Q files at 2 MS/s. It is not connected to a live SDR receiver and has not been built in this release. Linux/macOS and Qt builds remain NOT RUN.

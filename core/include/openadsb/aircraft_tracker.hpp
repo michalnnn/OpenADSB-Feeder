@@ -31,6 +31,21 @@ struct AircraftState {
     std::uint64_t valid_message_count{};
 };
 
+// Compact, bounded UI/reporting view. It deliberately omits position history.
+struct AircraftSummary {
+    std::uint32_t icao_address{};
+    std::optional<std::string> callsign;
+    std::optional<std::int32_t> barometric_altitude_feet;
+    std::optional<AirborneVelocity> airborne_velocity;
+    std::optional<AirborneCprPosition> position;
+    std::optional<TrackedPositionSource> position_source;
+    std::optional<double> surface_ground_speed_knots;
+    bool surface_ground_speed_is_lower_bound{};
+    std::optional<double> surface_ground_track_degrees;
+    std::uint64_t last_seen_ms{};
+    std::uint64_t valid_message_count{};
+};
+
 enum class TrackerUpdateStatus {
     Accepted,
     RejectedInvalid,
@@ -48,6 +63,7 @@ public:
     bool setSurfaceReferenceCoordinates(const Coordinates& reference);
     std::optional<AircraftState> find(std::uint32_t icao_address) const;
     std::vector<AircraftState> snapshot() const;
+    std::vector<AircraftSummary> summarySnapshot(std::size_t max_aircraft) const;
     std::size_t expireStale(std::uint64_t now_ms, std::uint64_t timeout_ms);
     void clear() noexcept;
     std::size_t size() const noexcept;

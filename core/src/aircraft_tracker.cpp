@@ -274,6 +274,41 @@ std::vector<AircraftState> AircraftTracker::snapshot() const {
     return result;
 }
 
+std::vector<AircraftSummary> AircraftTracker::summarySnapshot(std::size_t max_aircraft) const {
+    std::vector<const AircraftState*> ordered;
+    ordered.reserve(aircraft_.size());
+    for (const auto& entry : aircraft_) {
+        ordered.push_back(&entry.second.state);
+    }
+    std::sort(ordered.begin(), ordered.end(), [](const AircraftState* left, const AircraftState* right) {
+        if (left->last_seen_ms != right->last_seen_ms) {
+            return left->last_seen_ms > right->last_seen_ms;
+        }
+        return left->icao_address < right->icao_address;
+    });
+
+    const auto count = std::min(max_aircraft, ordered.size());
+    std::vector<AircraftSummary> result;
+    result.reserve(count);
+    for (std::size_t index = 0; index < count; ++index) {
+        const auto& state = *ordered[index];
+        result.push_back(AircraftSummary{
+            state.icao_address,
+            state.callsign,
+            state.barometric_altitude_feet,
+            state.airborne_velocity,
+            state.position,
+            state.position_source,
+            state.surface_ground_speed_knots,
+            state.surface_ground_speed_is_lower_bound,
+            state.surface_ground_track_degrees,
+            state.last_seen_ms,
+            state.valid_message_count,
+        });
+    }
+    return result;
+}
+
 std::size_t AircraftTracker::expireStale(std::uint64_t now_ms, std::uint64_t timeout_ms) {
     const auto previous_size = aircraft_.size();
     for (auto iterator = aircraft_.begin(); iterator != aircraft_.end();) {

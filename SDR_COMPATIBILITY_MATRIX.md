@@ -1,26 +1,21 @@
 # SDR compatibility matrix
 
-Status terms are limited to `IMPLEMENTED`, `BUILD VERIFIED`, `TESTED`, `HARDWARE VERIFIED`, `PLANNED`, `BLOCKED` and `NOT RUN`. No device family below has a concrete backend in this repository.
+Statuses describe only this release's source/build/test evidence. A compiled adapter is not proof that a named radio works.
 
-| SDR family | Windows | Linux | macOS | Android | License / reason |
+| Capability / device | Windows | Linux | macOS | Android | Evidence / limit |
 |---|---|---|---|---|---|
-| Common C++ SDR device/backend API | IMPLEMENTED | IMPLEMENTED | IMPLEMENTED | IMPLEMENTED | Header-only contract; no device implementation |
-| RTL-SDR RTL2832U / V3 | BLOCKED | BLOCKED | BLOCKED | BLOCKED | Candidate driver licensing/distribution decision pending |
-| RTL-SDR Blog V4 / R828D | BLOCKED | BLOCKED | BLOCKED | BLOCKED | V4-specific driver confirmation and GPL distribution decision pending; Android FD path unproven |
-| SDRplay RSP1A/RSP1B/RSP2/RSPduo/RSPdx | BLOCKED | BLOCKED | BLOCKED | BLOCKED | Proprietary SDK terms/platform redistribution not approved or evaluated in this project |
-| Airspy R2/Mini/HF+ | PLANNED | PLANNED | PLANNED | PLANNED | No backend/SDK selected or built |
-| HackRF One | PLANNED | PLANNED | PLANNED | PLANNED | No backend selected or built |
-| SoapySDR | PLANNED | PLANNED | PLANNED | PLANNED | Abstraction candidate only; module and transitive licenses remain to be checked |
-| LimeSDR | PLANNED | PLANNED | PLANNED | PLANNED | No backend/SDK selected or built |
-| USRP | PLANNED | PLANNED | PLANNED | PLANNED | No backend/SDK selected or built |
+| Shared C++17 core | BUILD VERIFIED, TESTED | NOT RUN | NOT RUN | BUILD VERIFIED | Windows Release CMake/CTest; Android NDK build |
+| External rtl_tcp transport | BUILD VERIFIED, TESTED | NOT RUN | NOT RUN | BUILD VERIFIED, TESTED on emulator error path | Windows loopback fake server; Android JNI/service enters reconnect with no server |
+| RTL-SDR Blog V3/V4/V4L Lite hardware | NOT RUN | NOT RUN | NOT RUN | NOT RUN | No physical RTL-SDR test in this release |
+| Direct RTL-SDR USB | PLANNED | PLANNED | PLANNED | PLANNED | No direct USB driver/backend |
+| Airspy | PLANNED | PLANNED | PLANNED | PLANNED | No backend or SDK selected |
+| SDRplay | PLANNED | PLANNED | PLANNED | PLANNED | Proprietary SDK not included; license/redistribution review required |
+| HackRF | PLANNED | PLANNED | PLANNED | PLANNED | No backend selected |
+| SoapySDR | PLANNED | PLANNED | PLANNED | PLANNED | Module-specific and transitive licenses need review |
+| LimeSDR / USRP | PLANNED | PLANNED | PLANNED | PLANNED | No backend selected |
 
-## Build and hardware evidence
+The Android app can connect only through the configured network rtl_tcp endpoint. 127.0.0.1 refers to the Android device. The service is not bundled, and the project makes no legal conclusion about its separately obtained license. rtl_tcp is unauthenticated, unencrypted TCP; use a trusted, restricted network.
 
-| Check | Status | Result |
-|---|---|---|
-| Generic SDR interface compile | NOT RUN | CMake/compiler unavailable |
-| Backend compile on Windows/Linux/macOS/Android | NOT RUN | No backend source exists |
-| RTL-SDR V4 hardware test | NOT RUN | No backend and no connected hardware |
-| Any other SDR hardware test | NOT RUN | No backend and no connected hardware |
+The Android app's receiver path is not a direct USB implementation. The Android NDK build compiles the shared core, rtl_tcp adapter and JNI library, but a build does not verify physical SDR operation. No hardware status is marked HARDWARE VERIFIED.
 
-Previously audited candidate licenses and source repositories are listed in `LICENSES.md`. No vendor SDK or driver was downloaded, added or licensed. The Android design still needs proof of permission, descriptor ownership, stop/detach/reconnect behavior for the selected backend before any compatibility claim.
+The project remains MIT licensed. The public IQ fixture's BSD-3-Clause notice is preserved in tests/core/fixtures/NOTICE.md and verified by scripts/check-licenses.sh.

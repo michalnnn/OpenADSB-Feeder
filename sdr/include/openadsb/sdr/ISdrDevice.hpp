@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cmath>
 #include <complex>
 #include <cstddef>
 #include <cstdint>
@@ -17,6 +18,8 @@ struct DeviceInfo {
     std::optional<std::string> serial_number;
 };
 
+// Valid pairs: AGC on with no manual gain, or AGC off with an explicit finite manual gain.
+// Use configure() to switch modes atomically; individual gain/AGC setters reject an invalid resulting pair.
 struct DeviceConfig {
     std::uint64_t center_frequency_hz{};
     std::uint32_t sample_rate_hz{};
@@ -24,10 +27,12 @@ struct DeviceConfig {
     bool agc_enabled{false};
 };
 
+enum class OverrunStatus { Unknown, NoOverrun, Overrun };
+
 struct SampleBlock {
     std::vector<std::complex<float>> samples;
     std::uint64_t monotonic_timestamp_ns{};
-    bool overrun{false};
+    OverrunStatus overrun_status{OverrunStatus::Unknown};
 };
 
 enum class DeviceStatus {
@@ -53,6 +58,20 @@ struct Result {
 
     [[nodiscard]] bool ok() const noexcept { return error == ErrorCode::None; }
 };
+
+[[nodiscard]] inline Result validateDeviceConfig(const DeviceConfig& config) {
+    if (config.center_frequency_hz == 0U || config.sample_rate_hz == 0U) {
+        return {ErrorCode::UnsupportedConfiguration, "Center frequency and sample rate must be nonzero"};
+    }
+    if (config.agc_enabled == config.gain_db.has_value()) {
+        return {ErrorCode::UnsupportedConfiguration,
+                "AGC requires no manual gain; manual mode requires an explicit gain"};
+    }
+    if (config.gain_db.has_value() && !std::isfinite(*config.gain_db)) {
+        return {ErrorCode::UnsupportedConfiguration, "Manual gain must be finite"};
+    }
+    return {};
+}
 
 // Contract only. Implementations must serialize control calls, define the
 // blocking behavior of readSamples, and ensure stop/close release a pending read.
